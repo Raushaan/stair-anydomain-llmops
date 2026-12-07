@@ -1,0 +1,57 @@
+# ---------------------------------------------------------------------------
+# QUICK configuration: fewer questions per leaf, for a fast first run.
+# STAIR-anydomain configuration. Defaults are tuned for medical / nursing
+# textbooks; every value can be changed per domain.
+# ---------------------------------------------------------------------------
+
+corpus:
+  # Leaves with fewer words stay in the ToC (as distractors) but get no queries.
+  min_leaf_words: 40
+  # Sections whose titles match these regexes are dropped with their subtree.
+  # Textbook boilerplate otherwise floods the ToC with repeated, contentless leaves.
+  exclude_titles:
+    - "^(references|bibliography|works cited)$"
+    - "^(glossary|index|preface|foreword|about (the|this) (book|author)s?)$"
+    - "^(licen[cs]e|licensing|attributions?|copyright|acknowledge?ments?)"
+    - "^(learning objectives|review questions|answer key|learning activities)$"
+    - "^(table of contents|contents)$"
+
+generator:
+  # Any OpenAI-compatible endpoint. Default: Gemini API free tier (no local RAM).
+  # Get a key at https://aistudio.google.com/apikey, then in your terminal:
+  #   export GEMINI_API_KEY="your-key"
+  # Flash-Lite has the largest free daily quota; "gemini-flash-latest" writes
+  # slightly better questions but allows fewer requests per day.
+  base_url: https://generativelanguage.googleapis.com/v1beta/openai
+  model: gemini-3.5-flash-lite
+  api_key_env: GEMINI_API_KEY
+  temperature: 0.7
+  requests_per_minute: 8     # stay under the free per-minute limit
+  workers: 1
+  # extra_body: {reasoning_effort: none}   # optional: skip "thinking" where supported
+  # Local alternative (uses RAM): base_url http://localhost:11434/v1,
+  #   model qwen2.5:3b, api_key_env "", requests_per_minute 0
+
+queries:
+  chunk_words: 300
+  questions_per_chunk: 12    # questions per API call (fewer calls = less quota)
+  words_per_question: 8      # short leaves get fewer queries (no padding junk)
+  # The single biggest accuracy lever. SearchTome's medicine books have roughly
+  # 20-45 TRAINING queries per leaf; with train share 0.5 below, 50+ generated
+  # per leaf lands you in the same range.
+  min_queries_per_leaf: 24
+  max_queries_per_leaf: 36
+  drop_title_leakage: true   # drop queries that just repeat the heading
+  styles: >-
+    precise clinical questions that use medical terminology,
+    plain-language questions a patient or caregiver would ask,
+    short exam-style questions a nursing student would ask
+
+splits:
+  # Per-leaf shares; test gets the remainder. The paper used ~33/13/54
+  # (train/dev/test) but with far more queries per leaf. Matching the
+  # *count* of training queries per leaf matters more than matching ratios.
+  train: 0.5
+  dev: 0.1
+  near_dup_jaccard: 0.7      # paraphrases this similar never straddle splits
+  seed: 13

@@ -1,0 +1,3 @@
+# Mac / laptop side: data preparation only (no models run locally)
+pypdf>=4.0
+pyyaml>=6.0

@@ -1,0 +1,11 @@
+.venv/
+books/
+data/*/results/
+runs/
+models/*
+!models/MODEL_CARD.md
+adapters/
+app_data/
+__pycache__/
+*.pyc
+.DS_Store

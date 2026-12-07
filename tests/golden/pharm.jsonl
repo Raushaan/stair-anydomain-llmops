@@ -1,0 +1,34 @@
+{"question": "can someone with a penicillin allergy still take amoxicillin?", "gold": "3.5 Penicillin"}
+{"question": "are cephalosporins safe for someone who is allergic to penicillin?", "gold": "3.6 Cephalosporins"}
+{"question": "what is imipenem and when is it used?", "gold": "3.7 Carbapenems"}
+{"question": "what kind of antibiotic is aztreonam?", "gold": "3.8 Monobactams"}
+{"question": "why should patients drink extra fluids while taking sulfamethoxazole-trimethoprim?", "gold": "3.9 Sulfonamides"}
+{"question": "why can ciprofloxacin cause tendon problems?", "gold": "3.10 Fluoroquinolones"}
+{"question": "what heart rhythm problem can azithromycin cause?", "gold": "3.11 Macrolides"}
+{"question": "why do we check kidney function and drug levels with gentamicin?", "gold": "3.12 Aminoglycosides"}
+{"question": "why are tetracyclines not given to young children?", "gold": "3.13 Tetracyclines"}
+{"question": "what is acyclovir used to treat?", "gold": "3.14 Antivirals"}
+{"question": "how does fluconazole treat a yeast infection?", "gold": "3.15 Antifungals"}
+{"question": "what medicine can travelers take to prevent malaria?", "gold": "3.16 Antimalarials"}
+{"question": "what medicines are used to treat worm infections?", "gold": "3.18 Antihelmintics"}
+{"question": "why does tuberculosis treatment last so many months?", "gold": "3.19 Antituberculars"}
+{"question": "what is red man syndrome with vancomycin?", "gold": "3.20 Miscellaneous Antibacterials: Glycopeptides"}
+{"question": "what is the difference between bactericidal and bacteriostatic drugs?", "gold": "3.2 Basic Concepts of Antimicrobial Therapy"}
+{"question": "how do nicotine patches help people quit smoking?", "gold": "4.5 Nicotine Receptor Agonists"}
+{"question": "what is bethanechol used for in urinary retention?", "gold": "4.2 Basic Concepts of the Autonomic Nervous System"}
+{"question": "what does atropine do to the heart rate?", "gold": "4.7 Muscarinic Antagonists"}
+{"question": "why can prazosin make you dizzy when you stand up?", "gold": "4.2 Basic Concepts of the Autonomic Nervous System"}
+{"question": "how does clonidine lower blood pressure?", "gold": "4.10 Alpha-2 Agonists"}
+{"question": "what does dobutamine do for the heart?", "gold": "4.11 Beta-1 Agonists"}
+{"question": "why does metoprolol slow the heart rate?", "gold": "4.12 Beta-1 Antagonists"}
+{"question": "what does epinephrine do during anaphylaxis?", "gold": "4.15 Alpha- and Beta-Receptor Agonists (Catecholamines)"}
+{"question": "how do acetylcholinesterase inhibitors work?", "gold": "4.16 Acetylcholinesterase Inhibitors"}
+{"question": "why does diphenhydramine make people sleepy?", "gold": "5.6 Antihistamines"}
+{"question": "how does pseudoephedrine relieve a stuffy nose?", "gold": "5.7 Decongestants"}
+{"question": "what is dextromethorphan used for?", "gold": "5.8 Antitussives"}
+{"question": "how does guaifenesin help with mucus?", "gold": "5.9 Expectorants"}
+{"question": "how does an albuterol rescue inhaler help during an asthma attack?", "gold": "5.10 Beta-2 Agonists"}
+{"question": "what is tiotropium (Spiriva) used for?", "gold": "5.11 Anticholinergics"}
+{"question": "why should you rinse your mouth after a steroid inhaler?", "gold": "5.12 Corticosteroids"}
+{"question": "what is montelukast and when do you take it?", "gold": "5.13 Leukotriene Receptor Antagonists"}
+{"question": "why do theophylline blood levels need to be monitored?", "gold": "5.14 Xanthine Derivatives"}

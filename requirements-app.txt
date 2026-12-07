@@ -1,0 +1,6 @@
+# Streamlit front end
+-r requirements.txt
+streamlit>=1.40
+pandas>=2.0
+# Optional, only for the "STAIR (fine-tuned)" retriever:
+#   pip install torch transformers peft

@@ -1,0 +1,13 @@
+# mlx-lm LoRA settings mirroring the STAIR paper (r=16, alpha=32).
+# MLX uses `scale` instead of alpha: scale = alpha / rank = 32 / 16 = 2.0.
+# With a small scale, use a PEFT-style learning rate (~1e-4) rather than
+# mlx-lm's default 1e-5 (which assumes scale 20).
+fine_tune_type: lora
+learning_rate: 1.0e-4
+lora_parameters:
+  rank: 16
+  scale: 2.0
+  dropout: 0.05
+val_batches: 25
+steps_per_report: 20
+seed: 13
