@@ -1,0 +1,33 @@
+# Usage (on the VM, in the project folder):
+#   cp .env.example .env && nano .env      # set GEMINI_API_KEY, APP_PASSWORD, DOMAIN
+#   docker compose up -d --build           # starts what COMPOSE_PROFILES in .env selects
+services:
+  app:
+    build: .
+    image: stair-app:latest
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - app_data:/data            # uploaded books + chat history survive restarts/updates
+    ports:
+      - "${APP_PORT:-8501}:8501"  # 127.0.0.1:8501 when Caddy (https profile) is in front
+
+  caddy:                          # HTTPS reverse proxy with automatic Let's Encrypt certificates
+    image: caddy:2
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  app_data:
+  caddy_data:
+  caddy_config:

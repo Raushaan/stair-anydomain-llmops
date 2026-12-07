@@ -1,0 +1,26 @@
+# Continuous deployment: after CI passes on main, SSH into the VM and run deploy/update.sh.
+# Off until you set the repository variable DEPLOY_ENABLED=true and the secrets
+# VM_HOST, VM_USER, VM_SSH_KEY (Settings -> Secrets and variables -> Actions).
+# Note: if the VM is only reachable from the university network/VPN, GitHub cannot
+# reach it; run deploy/update.sh on the VM yourself instead.
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    if: vars.DEPLOY_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: cd ~/stair-anydomain-llmops && bash deploy/update.sh

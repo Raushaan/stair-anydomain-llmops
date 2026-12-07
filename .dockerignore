@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+books
+runs
+models
+adapters
+app_data
+tests
+cloud
+data/*/results
+**/__pycache__
+*.pyc
+.env
+.DS_Store

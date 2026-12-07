@@ -69,6 +69,11 @@ Tests: `python tests/test_app_backend.py`.
 - **Experiment log** (`EXPERIMENTS.md`): configs, hardware, timings and results of every run.
 - **Model registry**: adapters on the Hugging Face Hub, described by `models/MODEL_CARD.md`.
 
+## Deployment
+
+Docker image + Compose (optional Caddy HTTPS proxy), VM setup/update scripts, password
+protection (`APP_PASSWORD`) and an optional CD workflow: see **DEPLOY.md**.
+
 ## Files
 
 | File | Purpose |
@@ -83,6 +88,7 @@ Tests: `python tests/test_app_backend.py`.
 | `train.sh`, `lora_config.yaml`, `requirements-mlx.txt` | optional local training on Apple Silicon (16 GB+) |
 | `config.yaml` / `config.quick.yaml` | full vs quick question budgets; `app:` settings for the Streamlit app |
 | `app/streamlit_app.py`, `app/backend.py` | Streamlit front end: upload, chat with cited answers, history, monitoring |
+| `Dockerfile`, `docker-compose.yml`, `deploy/`, `DEPLOY.md` | containerised deployment with HTTPS, health checks, update script, CD workflow |
 | `stair/eval_gate.py`, `tests/golden/` | hand-written question set + regression gate used by CI |
 | `stair/analyze.py` | significance tests, confidence intervals, section-type breakdown, hybrid fusion |
 
@@ -113,12 +119,3 @@ mlx-community/Qwen2.5-1.5B-Instruct-4bit 3 <max-seq-len>` and evaluate with
 `python tests/test_pipeline.py` checks corpus building (Markdown + PDF), splits,
 BM25, constrained beam search and KV-cache reuse without an LLM or GPU. The
 Kaggle and MLX model paths need real hardware.
-
-## Data and license credits
-
-`data/pharm/` contains text and table-of-contents structure from *Nursing Pharmacology, 2e*
-by Open Resources for Nursing (Open RN), licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
-https://wtcs.pressbooks.pub/pharmacology2e. Section text is unchanged; questions in
-`queries.jsonl` were generated from it with Gemini. This project is for study and research,
-not medical advice.

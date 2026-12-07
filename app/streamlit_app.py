@@ -3,6 +3,7 @@
 Run from the project folder:
     streamlit run app/streamlit_app.py
 """
+import hmac
 import os
 import time
 from pathlib import Path
@@ -15,6 +16,18 @@ from backend import (RETRIEVERS_ANY, RETRIEVERS_STAIR, History, LLMError, Retrie
                      load_config, make_llm, read_entries, retrieve, summarize)
 
 st.set_page_config(page_title="STAIR Textbook Assistant", page_icon="📚", layout="wide")
+
+# Optional password (set APP_PASSWORD on a public server so strangers can't use your API quota)
+_password = os.environ.get("APP_PASSWORD", "")
+if _password and not st.session_state.get("authed"):
+    st.title("📚 STAIR Textbook Assistant")
+    entered = st.text_input("Password", type="password")
+    if entered:
+        if hmac.compare_digest(entered.encode(), _password.encode()):
+            st.session_state.authed = True
+            st.rerun()
+        st.error("Wrong password.")
+    st.stop()
 
 
 # ------------------------------------------------------------------ cached resources
