@@ -113,3 +113,12 @@ mlx-community/Qwen2.5-1.5B-Instruct-4bit 3 <max-seq-len>` and evaluate with
 `python tests/test_pipeline.py` checks corpus building (Markdown + PDF), splits,
 BM25, constrained beam search and KV-cache reuse without an LLM or GPU. The
 Kaggle and MLX model paths need real hardware.
+
+## Data and license credits
+
+`data/pharm/` contains text and table-of-contents structure from *Nursing Pharmacology, 2e*
+by Open Resources for Nursing (Open RN), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+https://wtcs.pressbooks.pub/pharmacology2e. Section text is unchanged; questions in
+`queries.jsonl` were generated from it with Gemini. This project is for study and research,
+not medical advice.
