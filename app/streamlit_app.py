@@ -8,7 +8,6 @@ import os
 import time
 from pathlib import Path
 
-import pandas as pd
 import streamlit as st
 
 from backend import (RETRIEVERS_ANY, RETRIEVERS_STAIR, History, LLMError, Retriever,
@@ -217,18 +216,38 @@ with tab_mon:
         m2.metric("Errors", s["errors"])
         m3.metric("Median latency", f"{s['median_ms'] / 1000:.1f} s")
         m4.metric("95th percentile", f"{s['p95_ms'] / 1000:.1f} s")
-        df = pd.DataFrame([{
-            "time": pd.to_datetime(r["created_at"], unit="s"),
+        table = [{
+            "time": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(r["created_at"])),
             "book": r["book"], "retriever": r["retriever"],
             "retrieval_s": round((r["retrieval_ms"] or 0) / 1000, 2),
             "answer_s": round((r["answer_ms"] or 0) / 1000, 2),
-            "ok": bool(r["ok"]), "question": r["question"], "top_section":
-                (r["sources"] or [""])[0], "error": r["error"] or ""} for r in all_rows])
-        st.subheader("Latency per request (seconds)")
-        st.line_chart(df.set_index("time")[["retrieval_s", "answer_s"]])
-        st.subheader("Requests per retriever")
-        st.bar_chart(pd.Series(s["by_retriever"], name="requests"))
-        st.subheader("Recent requests")
-        st.dataframe(df.iloc[::-1].head(50), width="stretch", hide_index=True)
-        st.download_button("Download request log (CSV)", df.to_csv(index=False),
-                           "stair_requests.csv", "text/csv")
+            "ok": bool(r["ok"]), "question": r["question"],
+            "top_section": (r["sources"] or [""])[0], "error": r["error"] or ""} for r in all_rows]
+        try:  # charts need pandas/NumPy, which cannot load on some VM CPU types
+            import pandas as pd
+        except Exception as e:  # noqa: BLE001 - keep the app usable without charts
+            pd, chart_error = None, e
+        if pd is not None:
+            df = pd.DataFrame(table)
+            df["time"] = pd.to_datetime(df["time"])
+            st.subheader("Latency per request (seconds)")
+            st.line_chart(df.set_index("time")[["retrieval_s", "answer_s"]])
+            st.subheader("Requests per retriever")
+            st.bar_chart(pd.Series(s["by_retriever"], name="requests"))
+            st.subheader("Recent requests")
+            st.dataframe(df.iloc[::-1].head(50), width="stretch", hide_index=True)
+        else:
+            st.caption(f"Charts are unavailable on this server (pandas/NumPy could not load: "
+                       f"{type(chart_error).__name__}). Metrics and the log below still work.")
+            st.subheader("Requests per retriever")
+            st.markdown("\n".join(f"- **{k}**: {v}" for k, v in s["by_retriever"].most_common()))
+            st.subheader("Recent requests")
+            esc = lambda t: str(t).replace("|", "\\|").replace("\n", " ")
+            cols = ["time", "retriever", "retrieval_s", "answer_s", "ok", "top_section", "question"]
+            rows_md = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+            rows_md += ["| " + " | ".join(esc(r[c]) for c in cols) + " |" for r in table[::-1][:50]]
+            st.markdown("\n".join(rows_md))
+        header = list(table[0].keys())
+        csv = "\n".join([",".join(header)] + [",".join('"' + str(r[h]).replace('"', '""') + '"'
+                                                       for h in header) for r in table])
+        st.download_button("Download request log (CSV)", csv, "stair_requests.csv", "text/csv")
