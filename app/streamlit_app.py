@@ -9,23 +9,58 @@ import time
 from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 
+import ui
 from backend import (RETRIEVERS_ANY, RETRIEVERS_STAIR, History, LLMError, Retriever,
                      answer, build_book, chapter_overview, list_books, load_book,
                      load_config, make_llm, read_entries, retrieve, summarize)
 
-st.set_page_config(page_title="STAIR Textbook Assistant", page_icon="📚", layout="wide")
+st.set_page_config(page_title="STAIR Textbook Assistant", page_icon="📖", layout="wide")
+st.markdown(ui.CSS + ui.DASH_CSS, unsafe_allow_html=True)
 
-# Optional password (set APP_PASSWORD on a public server so strangers can't use your API quota)
-_password = os.environ.get("APP_PASSWORD", "")
-if _password and not st.session_state.get("authed"):
-    st.title("📚 STAIR Textbook Assistant")
-    entered = st.text_input("Password", type="password")
-    if entered:
-        if hmac.compare_digest(entered.encode(), _password.encode()):
-            st.session_state.authed = True
-            st.rerun()
-        st.error("Wrong password.")
+# Login (username + password). In .env set either
+#   APP_USERNAME=alice + APP_PASSWORD=secret1   (one account; username defaults to "admin"), and/or
+#   APP_USERS=alice:secret1,prof:secret2        (several accounts)
+# Leave them all empty for no login.
+def _accounts() -> dict:
+    users = {}
+    for pair in os.environ.get("APP_USERS", "").split(","):
+        if ":" in pair:
+            name, pw = pair.split(":", 1)
+            if name.strip() and pw:
+                users[name.strip()] = pw
+    if os.environ.get("APP_PASSWORD"):
+        users[os.environ.get("APP_USERNAME", "").strip() or "admin"] = os.environ["APP_PASSWORD"]
+    return users
+
+
+_users = _accounts()
+if _users and not st.session_state.get("authed"):
+    st.markdown("<div style='height:4vh'></div>", unsafe_allow_html=True)
+    form, art = st.columns([1, 1.15], gap="large", vertical_alignment="center")
+    with art:  # on phones the columns stack, so the sign-in form stays on top
+        if hasattr(st, "iframe"):   # Streamlit >= 1.5x; components.html is deprecated there
+            st.iframe(ui.login_panel(), height=470)   # our own static HTML, never user/model content
+        else:
+            components.html(ui.login_panel(), height=470)
+    with form:
+        st.markdown('<p class="brand" style="font-size:2.6rem">STAIR</p>'
+                    '<p class="brand-sub" style="font-size:1.02rem;max-width:36ch;margin-bottom:1.1rem">Ask a question about any '
+                    'textbook, in any subject. STAIR finds the section that answers it and explains it with a '
+                    'citation.</p>',
+                    unsafe_allow_html=True)
+        with st.form("login"):
+            name = st.text_input("Username", autocomplete="username")
+            pw = st.text_input("Password", type="password", autocomplete="current-password")
+            submitted = st.form_submit_button("Sign in", type="primary", width="stretch")
+        if submitted:
+            expected = _users.get(name.strip())
+            if expected is not None and hmac.compare_digest(pw.encode(), expected.encode()):
+                st.session_state.authed, st.session_state.user = True, name.strip()
+                st.rerun()
+            st.error("That username and password don't match. Check them and try again.")
+        st.caption("LLMOps course project, Northeastern University")
     st.stop()
 
 
@@ -57,24 +92,30 @@ def snippet(text: str, words: int = 60) -> str:
 
 
 def render(row: dict, retriever: Retriever, expanded: bool = False):
-    with st.chat_message("user"):
+    with st.chat_message("user", avatar=":material/person:"):
         st.markdown(row["question"])
-    with st.chat_message("assistant"):
+    with st.chat_message("assistant", avatar=":material/menu_book:"):
         if row["ok"]:
-            st.markdown(row["answer"])
+            st.markdown(ui.cite_html(row["answer"]), unsafe_allow_html=True)
         else:
             st.error(row["error"])
         if row["sources"]:
             secs = ((row["retrieval_ms"] or 0) + (row["answer_ms"] or 0)) / 1000
-            with st.expander(f"Sources · {row['retriever']} · {secs:.1f}s", expanded=expanded):
-                for i, lab in enumerate(row["sources"], 1):
-                    st.markdown(f"**{i}. {lab}**")
-                    st.caption(snippet(retriever.text.get(lab, "")))
+            with st.expander(f"Sources, found by {row['retriever']} in {secs:.1f} s", expanded=expanded):
+                st.markdown(ui.sources_html(row["sources"], retriever.text.get), unsafe_allow_html=True)
 
 
 # ------------------------------------------------------------------ sidebar: book
 with st.sidebar:
-    st.header("📚 Book")
+    st.markdown('<p class="brand">STAIR</p><p class="brand-sub">Textbook assistant</p>',
+                unsafe_allow_html=True)
+    if _users:
+        who, out = st.columns([3, 2], vertical_alignment="center")
+        who.caption(f"Signed in as {st.session_state.get('user') or 'guest'}")
+        if out.button("Sign out", width="stretch"):
+            st.session_state.authed = False
+            st.rerun()
+    st.subheader("Book")
     books = list_books(cfg)
     source = st.radio("Source", ["Saved book", "Upload new"], horizontal=True,
                       index=0 if books else 1)
@@ -102,7 +143,7 @@ with st.sidebar:
         books = list_books(cfg)
 
     if not books:
-        st.info("Upload a book to get started.")
+        st.info("Upload a book to start: a PDF with bookmarks, Markdown or JSON.")
         st.stop()
     ids = [b["id"] for b in books]
     current = st.session_state.get("book_id")
@@ -110,7 +151,7 @@ with st.sidebar:
                           format_func=lambda b: b["title"])
     st.session_state.book_id = choice["id"]
 
-    st.header("🔎 Retriever")
+    st.subheader("Retrieval")
     options = (RETRIEVERS_STAIR if choice["stair"] else []) + \
         (RETRIEVERS_ANY if llm else ["BM25 (keyword)"])  # ToC-LLM needs an API key
     mode = st.selectbox("How sections are found", options, help=(
@@ -124,15 +165,15 @@ with st.sidebar:
         st.caption("The fine-tuned model loads on the first question (about a minute). "
                    "Without a GPU, each question takes roughly 10–30 s.")
 
-    st.header("🕘 Previous questions")
+    st.subheader("Your questions")
     past = history.for_book(choice["id"])
     if not past:
-        st.caption("No questions yet.")
+        st.caption("Questions you ask appear here, so you can reopen their answers.")
     for row in reversed(past[-15:]):
         label = row["question"] if len(row["question"]) < 60 else row["question"][:57] + "…"
         if st.button(label, key=f"h{row['id']}", width="stretch"):
             st.session_state.focus = row["id"]
-    if past and st.button("🗑 Clear history for this book", width="stretch"):
+    if past and st.button("Clear history for this book", width="stretch"):
         history.clear(choice["id"])
         st.rerun()
 
@@ -140,8 +181,11 @@ with st.sidebar:
 # ------------------------------------------------------------------ main area
 retriever = get_retriever(choice["path"], os.path.getmtime(choice["path"]))
 book = retriever.corpus["book"]
-st.title(f"📚 {book}")
-tab_chat, tab_toc, tab_mon = st.tabs(["💬 Chat", "📑 Table of contents", "📈 Monitoring"])
+_nodes = retriever.corpus["nodes"]
+_example = (ui.content_labels(retriever.labels) or retriever.labels or [""])[0]
+st.markdown(ui.header_html(book, len(retriever.labels), sum(1 for n in _nodes if n["parent"] is None),
+                           _example), unsafe_allow_html=True)
+tab_chat, tab_toc, tab_mon = st.tabs(["Ask", "Contents", "Monitoring"])
 
 with tab_chat:
     rows = history.for_book(choice["id"])
@@ -153,16 +197,20 @@ with tab_chat:
                 st.caption("From your history")
                 render(picked_row, retriever, expanded=True)
     if not rows:
-        st.info("Ask a question about this book. Answers come only from its sections, "
-                "with the section cited.")
+        st.markdown("#### Start with a question")
+        st.caption("Answers come only from this book's sections, and each one names its section.")
+        for i, sug in enumerate(ui.suggestions(retriever.labels)):
+            if st.button(sug, key=f"sug{i}"):
+                st.session_state.pending_q = sug
+                st.rerun()
     for row in rows:
         render(row, retriever)
 
-    question = st.chat_input("Ask a question about this book")
+    question = st.chat_input("Ask a question about this book") or st.session_state.pop("pending_q", None)
     if question:
-        with st.chat_message("user"):
+        with st.chat_message("user", avatar=":material/person:"):
             st.markdown(question)
-        with st.chat_message("assistant"):
+        with st.chat_message("assistant", avatar=":material/menu_book:"):
             t0 = time.time()
             labels, text, err, t1 = [], "", None, None
             try:
@@ -175,7 +223,7 @@ with tab_chat:
                         text = answer(llm, book, question, secs, rows,
                                       app_cfg.get("words_per_section", 600))
                 elif secs:
-                    text = f"**Most relevant section: {secs[0][0]}**\n\n{snippet(secs[0][1], 150)}"
+                    text = f"The best match is [{secs[0][0]}].\n\n{snippet(secs[0][1], 150)}"
                 else:
                     text = "No matching section found."
             except LLMError as e:
@@ -191,63 +239,51 @@ with tab_chat:
         st.rerun()
 
 with tab_toc:
-    nodes = retriever.corpus["nodes"]
     c1, c2, c3 = st.columns(3)
     c1.metric("Sections", len(retriever.labels))
-    c2.metric("Chapters", sum(1 for n in nodes if n["parent"] is None))
+    c2.metric("Chapters", sum(1 for n in _nodes if n["parent"] is None))
     c3.metric("Words", f"{sum(len(n['text'].split()) for n in retriever.leaves):,}")
-    filt = st.text_input("Filter sections", placeholder="e.g. penicillin")
-    if filt:
-        hits = [lab for lab in retriever.labels if filt.lower() in lab.lower()]
-        st.markdown("\n".join(f"- {lab}" for lab in hits) or "No section titles match.")
-    else:
-        from stair.common import node_label
-        st.markdown("\n".join(f"{'  ' * (n['level'] - 1)}- {'📄' if n['is_leaf'] else '📁'} "
-                              f"{node_label(n)}" for n in nodes))
+    filt = st.text_input("Find a section", placeholder="Type part of a title, e.g. penicillin")
+    from stair.common import node_label
+    st.markdown(ui.toc_html(_nodes, node_label, filt.strip()), unsafe_allow_html=True)
 
 with tab_mon:
     all_rows = history.all()
     s = summarize(all_rows)
     if not s["requests"]:
-        st.info("No requests yet. Ask a question in the Chat tab.")
+        st.info("No questions yet. Ask one in the Ask tab and this dashboard fills in.")
     else:
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Requests", s["requests"])
-        m2.metric("Errors", s["errors"])
-        m3.metric("Median latency", f"{s['median_ms'] / 1000:.1f} s")
-        m4.metric("95th percentile", f"{s['p95_ms'] / 1000:.1f} s")
-        table = [{
-            "time": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(r["created_at"])),
-            "book": r["book"], "retriever": r["retriever"],
-            "retrieval_s": round((r["retrieval_ms"] or 0) / 1000, 2),
-            "answer_s": round((r["answer_ms"] or 0) / 1000, 2),
-            "ok": bool(r["ok"]), "question": r["question"],
-            "top_section": (r["sources"] or [""])[0], "error": r["error"] or ""} for r in all_rows]
-        try:  # charts need pandas/NumPy, which cannot load on some VM CPU types
-            import pandas as pd
-        except Exception as e:  # noqa: BLE001 - keep the app usable without charts
-            pd, chart_error = None, e
-        if pd is not None:
-            df = pd.DataFrame(table)
-            df["time"] = pd.to_datetime(df["time"])
-            st.subheader("Latency per request (seconds)")
-            st.line_chart(df.set_index("time")[["retrieval_s", "answer_s"]])
-            st.subheader("Requests per retriever")
-            st.bar_chart(pd.Series(s["by_retriever"], name="requests"))
-            st.subheader("Recent requests")
-            st.dataframe(df.iloc[::-1].head(50), width="stretch", hide_index=True)
-        else:
-            st.caption(f"Charts are unavailable on this server (pandas/NumPy could not load: "
-                       f"{type(chart_error).__name__}). Metrics and the log below still work.")
-            st.subheader("Requests per retriever")
-            st.markdown("\n".join(f"- **{k}**: {v}" for k, v in s["by_retriever"].most_common()))
-            st.subheader("Recent requests")
-            esc = lambda t: str(t).replace("|", "\\|").replace("\n", " ")
-            cols = ["time", "retriever", "retrieval_s", "answer_s", "ok", "top_section", "question"]
-            rows_md = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
-            rows_md += ["| " + " | ".join(esc(r[c]) for c in cols) + " |" for r in table[::-1][:50]]
-            st.markdown("\n".join(rows_md))
-        header = list(table[0].keys())
-        csv = "\n".join([",".join(header)] + [",".join('"' + str(r[h]).replace('"', '""') + '"'
-                                                       for h in header) for r in table])
+        for r in all_rows:
+            r["when"] = time.strftime("%b %d, %H:%M", time.localtime(r["created_at"]))
+        ok = s["requests"] - s["errors"]
+        books_seen = len({r["book_id"] for r in all_rows})
+        st.markdown(ui.stat_tiles([
+            ("Questions asked", f"{s['requests']:,}", f"across {books_seen} book{'s' if books_seen != 1 else ''}"),
+            ("Answered", f"{ok / s['requests']:.0%}", ui.meter(ok / s["requests"])),
+            ("Typical response", f"{s['median_ms'] / 1000:.1f} s", "median time per question"),
+            ("Slowest 5%", f"{s['p95_ms'] / 1000:.1f} s", "95th percentile"),
+        ]), unsafe_allow_html=True)
+
+        left, right = st.columns([1.65, 1], gap="medium")
+        with left:
+            st.markdown('<div class="panel"><h4>Response time per question</h4>'
+                        f'<p class="sub">Last {min(30, len(all_rows))} questions. Hover a column for details.</p>'
+                        + ui.latency_legend(s["errors"] > 0) + ui.latency_svg(all_rows) + "</div>",
+                        unsafe_allow_html=True)
+        with right:
+            st.markdown('<div class="panel"><h4>Retrievers used</h4><p class="sub">Questions per retriever</p>'
+                        + ui.hbars(s["by_retriever"].most_common(5)) + "</div>", unsafe_allow_html=True)
+            from collections import Counter
+            top_secs = Counter((r["sources"] or [None])[0] for r in all_rows if r["ok"] and r["sources"])
+            st.markdown('<div class="panel"><h4>Most-asked sections</h4><p class="sub">Top answer source</p>'
+                        + ui.hbars(top_secs.most_common(5), serif=True) + "</div>", unsafe_allow_html=True)
+
+        st.markdown('<div class="panel"><h4>Recent questions</h4><p class="sub">Newest first</p>'
+                    + ui.recent_table(all_rows) + "</div>", unsafe_allow_html=True)
+        header = ["time", "book", "retriever", "retrieval_s", "answer_s", "ok", "question", "top_section", "error"]
+        table = [[time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(r["created_at"])), r["book"], r["retriever"],
+                  round((r["retrieval_ms"] or 0) / 1000, 2), round((r["answer_ms"] or 0) / 1000, 2), bool(r["ok"]),
+                  r["question"], (r["sources"] or [""])[0], r["error"] or ""] for r in all_rows]
+        csv = "\n".join([",".join(header)] + [",".join('"' + str(v).replace('"', '""') + '"' for v in row)
+                                               for row in table])
         st.download_button("Download request log (CSV)", csv, "stair_requests.csv", "text/csv")

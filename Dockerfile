@@ -10,6 +10,7 @@ RUN pip install -r requirements-app.txt
 
 COPY stair ./stair
 COPY app ./app
+COPY .streamlit ./.streamlit
 COPY config.yaml ./
 COPY data ./data
 

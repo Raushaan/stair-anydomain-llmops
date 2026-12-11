@@ -121,9 +121,46 @@ def test_llm_client_errors():
     print("ok  LLM client: retries through rate limits, gives up clearly, thinking tags stripped, missing key -> None")
 
 
+def test_ui_helpers():
+    import ui
+    out = ui.cite_html("Rinse your mouth [5.12 Corticosteroids]. <script>alert(1)</script>")
+    assert '<mark class="cite">5.12 Corticosteroids</mark>' in out
+    assert "<script>" not in out and "&lt;script&gt;" in out          # model output can't inject HTML
+    head = ui.header_html("<b>Book</b>", 7, 1, "1.1 Intro")
+    assert "&lt;b&gt;" in head and "1 chapters" not in head and "1 chapter." in head
+    nodes = [{"title": "Cardio <care>", "number": "1", "parent": None, "is_leaf": False, "level": 1, "text": ""},
+             {"title": "Assessment", "number": "1.1", "parent": 0, "is_leaf": True, "level": 2,
+              "text": "word " * 450}]
+    toc = ui.toc_html(nodes, None)
+    assert "Cardio &lt;care&gt;" in toc and "2 min" in toc
+    assert '<mark class="hit">Assess</mark>' in ui.toc_html(nodes, None, "assess")
+    assert "No section titles" in ui.toc_html(nodes, None, "zzz")
+    sug = ui.suggestions(["1.1 Glossary", "1.2 Heart", "1.3 Lungs", "1.4 Kidneys"])
+    assert sug and all("Glossary" not in q for q in sug) and len(sug) == len(set(sug))
+    page = ui.login_panel()
+    assert "prefers-reduced-motion" in page and len(ui.BOOKS) == 4
+    assert {"Physics: Concepts and Applications", "World History"} <= {b[0] for b in ui.BOOKS}
+    assert not any(w in page.lower() for w in ("pharm", "nursing", "macrolide"))   # subject-neutral
+    for title, spine, q, hit, toc in ui.BOOKS:                    # every highlight target exists
+        assert hit in [n for _, _, secs in toc for n, _ in secs], title
+    rows = [{"question": f"q{i} <x>", "retrieval_ms": 300 + i * 10, "answer_ms": 0 if i == 3 else 1500,
+             "ok": i != 3, "sources": ["2.1 Topic"] if i != 3 else [], "retriever": "BM25 (keyword)",
+             "when": "Dec 10, 17:00"} for i in range(8)]
+    svg = ui.latency_svg(rows)
+    assert svg.startswith("<svg") and svg.count('class="col"') == 8 and ui.CRIT in svg and "q1 &lt;x&gt;" in svg
+    assert "Failed" in ui.latency_legend(True) and "Failed" not in ui.latency_legend(False)
+    bars = ui.hbars([("Hybrid", 6), ("<BM25>", 3)])
+    assert "&lt;BM25&gt;" in bars and "width:100.0%" in bars and "width:50.0%" in bars
+    tbl = ui.recent_table(rows)
+    assert tbl.count("<tr>") == 9 and "Failed" in tbl and "q7 &lt;x&gt;" in tbl
+    assert "92%" in ui.stat_tiles([("Answered", "92%", ui.meter(0.92))])
+    print("ok  ui: citations + escaping, contents page, suggestions, subject-neutral login animation, dashboard charts")
+
+
 if __name__ == "__main__":
     r = test_upload_and_chapters()
     test_retrieval(r)
     test_answer_and_history(r)
     test_llm_client_errors()
+    test_ui_helpers()
     print("\nall app backend tests passed")

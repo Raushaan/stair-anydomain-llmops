@@ -1,0 +1,17 @@
+# Look of the Streamlit app (book palette: paper, ink, bookcloth green; see app/ui.py)
+[theme]
+base = "light"
+primaryColor = "#1E5A43"
+backgroundColor = "#F3F5F1"
+secondaryBackgroundColor = "#E6EBE5"
+textColor = "#18231D"
+borderColor = "#C9D2CB"
+font = "Instrument Sans:https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap"
+headingFont = "Literata:https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap"
+baseRadius = "small"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
